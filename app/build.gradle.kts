@@ -13,8 +13,8 @@ android {
         applicationId = "com.enderthor.kremote"
         minSdk = 26
         targetSdk = 34
-        versionCode = 202610121
-        versionName = "4.0.1"
+        versionCode =  202612121
+        versionName = "4.0.2"
     }
 
     buildTypes {
