@@ -14,6 +14,8 @@ import io.hammerhead.karooext.models.PlayBeepPattern
 import io.hammerhead.karooext.models.TurnScreenOn
 import io.hammerhead.karooext.models.ZoomPage
 import android.content.Context
+import android.content.Intent
+import com.enderthor.kremote.data.KDOUBLE_PACKAGE
 import com.enderthor.kremote.utils.DebugLogger
 import timber.log.Timber
 import kotlinx.coroutines.delay
@@ -163,7 +165,7 @@ class KarooAction(
                         DebugLogger.logConnectionEvent(
                             deviceNumber = device.antDeviceId ?: 0,
                             event = "COMMAND_MAPPED_SUCCESS",
-                            details = "Mapping found: ${antRemoteKey.name} → ${karooKey.action::class.simpleName}",
+                            details = "Mapping found: ${antRemoteKey.name} → ${karooKey.name}",
                             source = "KarooAction"
                         )
                     }
@@ -256,22 +258,27 @@ class KarooAction(
                         DebugLogger.logConnectionEvent(
                             deviceNumber = 0,
                             event = "KAROO_ACTION_DISPATCHED",
-                            details = "Action dispatched to Karoo system: ${karooKey.action::class.simpleName}",
+                            details = "Action dispatched to ${if (karooKey.kdoubleAction != null) "KDouble (no confirmation)" else "Karoo system"}: ${karooKey.name}",
                             source = "KarooAction"
                         )
                     }
                     val action = karooKey.action
                     if (action is PlayBeepPattern) {
                         playBeep(action)
-                    } else {
+                    } else if (action != null) {
                         karooSystem.dispatch(action)
+                    } else if (karooKey.kdoubleAction != null) {
+                        // Without KDouble installed nobody receives it: nothing happens.
+                        context.sendBroadcast(
+                            Intent(karooKey.kdoubleAction).setPackage(KDOUBLE_PACKAGE).addFlags(Intent.FLAG_RECEIVER_FOREGROUND)
+                        )
                     }
 
                     if (DebugLogger.isEnabled()) {
                         DebugLogger.logConnectionEvent(
                             deviceNumber = 0,
                             event = "KAROO_ACTION_SUCCESS",
-                            details = "Action executed successfully: ${karooKey.action::class.simpleName}",
+                            details = "Action executed successfully: ${karooKey.name}",
                             source = "KarooAction"
                         )
                     }

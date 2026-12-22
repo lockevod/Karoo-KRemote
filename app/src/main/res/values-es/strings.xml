@@ -128,6 +128,8 @@
     <string name="karoo_key_zoomout">Alejar</string>
     <string name="karoo_key_zoomin_fast">Acercar Rápido (3x)</string>
     <string name="karoo_key_zoomout_fast">Alejar Rápido (3x)</string>
+    <string name="karoo_key_kdouble_carousel1">KDouble: Carrusel 1</string>
+    <string name="karoo_key_kdouble_carousel2">KDouble: Carrusel 2</string>
 
     <!-- Learning Strings -->
     <string name="learning_title">Aprendiendo teclas para: %1$s</string>

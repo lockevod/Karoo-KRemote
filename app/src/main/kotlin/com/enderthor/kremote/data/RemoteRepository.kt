@@ -35,24 +35,24 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(
     }
 )
 
+// Json tolerante a schema drift. Con `Json` por defecto, renombrar o eliminar
+// un valor de enum (AntRemoteKey, KarooKey, PressType) o añadir un campo no
+// opcional hacía que decodeFromString lanzase SerializationException →
+// entrabas en el catch que devuelve GlobalConfig() vacío. La próxima edición
+// del usuario lo guardaba sobre el JSON original, perdiendo silenciosamente
+// toda su configuración. Con estas tres flags el parse sobrevive cambios
+// razonables de esquema sin destruir la config.
+internal val remoteJson = Json {
+    ignoreUnknownKeys = true
+    coerceInputValues = true
+    isLenient = true
+}
+
 class RemoteRepository(private val context: Context) {
     private val settingsKey = stringPreferencesKey("remote_config")
 
-    // Json tolerante a schema drift. Con `Json` por defecto, renombrar o eliminar
-    // un valor de enum (AntRemoteKey, KarooKey, PressType) o añadir un campo no
-    // opcional hacía que decodeFromString lanzase SerializationException →
-    // entrabas en el catch que devuelve GlobalConfig() vacío. La próxima edición
-    // del usuario lo guardaba sobre el JSON original, perdiendo silenciosamente
-    // toda su configuración. Con estas tres flags el parse sobrevive cambios
-    // razonables de esquema sin destruir la config.
-    private val json = Json {
-        ignoreUnknownKeys = true
-        coerceInputValues = true
-        isLenient = true
-    }
-
     // Cache del último (raw JSON -> GlobalConfig decodificado). currentConfig es un cold flow:
-    // cada uno de los ~6 colectores de la app re-ejecutaba json.decodeFromString por cada
+    // cada uno de los ~6 colectores de la app re-ejecutaba remoteJson.decodeFromString por cada
     // emisión de DataStore. Como el raw string es idéntico para todos los colectores tras un
     // mismo write, comparamos por igualdad de string ANTES de decodificar y reutilizamos el
     // objeto ya parseado. Volatile: lo leen/escriben colectores en hilos distintos; la
@@ -73,7 +73,7 @@ class RemoteRepository(private val context: Context) {
                     if (cached != null && cached.first == jsonString) {
                         cached.second
                     } else {
-                        json.decodeFromString<GlobalConfig>(jsonString).also {
+                        remoteJson.decodeFromString<GlobalConfig>(jsonString).also {
                             configCache = jsonString to it
                         }
                     }
@@ -100,7 +100,7 @@ class RemoteRepository(private val context: Context) {
     private fun Preferences.getCurrentConfig(): GlobalConfig {
         return try {
             val configString = this[settingsKey]
-            if (configString != null) json.decodeFromString(configString) else GlobalConfig()
+            if (configString != null) remoteJson.decodeFromString(configString) else GlobalConfig()
         } catch (e: Exception) {
             Timber.e(e, "Error parsing config inside edit transform")
             GlobalConfig()
@@ -117,7 +117,7 @@ class RemoteRepository(private val context: Context) {
                 val updatedDevices = currentConfig.devices + device
                 val updatedConfig = currentConfig.copy(devices = updatedDevices)
 
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     updatedConfig
                 )
@@ -144,7 +144,7 @@ class RemoteRepository(private val context: Context) {
                     updatedDevices
                 }
 
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     current.copy(devices = finalDevices)
                 )
@@ -159,7 +159,7 @@ class RemoteRepository(private val context: Context) {
         try {
             context.dataStore.edit { preferences ->
                 val current = preferences.getCurrentConfig()
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     current.copy(
                         devices = current.devices.map { device ->
@@ -186,7 +186,7 @@ class RemoteRepository(private val context: Context) {
                     }
                 }
                 
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     current.copy(devices = updatedDevices)
                 )
@@ -266,7 +266,7 @@ class RemoteRepository(private val context: Context) {
                 }
 
                 val updatedConfig = current.copy(devices = updatedDevices)
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     updatedConfig
                 )
@@ -294,7 +294,7 @@ class RemoteRepository(private val context: Context) {
             DebugLogger.logConnectionEvent(
                 deviceNumber = 0,
                 event = "DB_MAPPING_START",
-                details = "Assigning mapping: $command ($pressType) -> ${karooKey?.action?.let { it::class.simpleName } ?: "UNASSIGNED"} for device $deviceId",
+                details = "Assigning mapping: $command ($pressType) -> ${karooKey?.name ?: "UNASSIGNED"} for device $deviceId",
                 source = "RemoteRepository"
             )
 
@@ -312,13 +312,13 @@ class RemoteRepository(private val context: Context) {
 
                             if (existingCommandIndex >= 0) {
                                 // Actualizar comando existente
-                                val oldMapping = updatedCommands[existingCommandIndex].karooKey?.action?.let { it::class.simpleName } ?: "UNASSIGNED"
+                                val oldMapping = updatedCommands[existingCommandIndex].karooKey?.name ?: "UNASSIGNED"
                                 updatedCommands[existingCommandIndex] = updatedCommands[existingCommandIndex].copy(karooKey = karooKey)
 
                                 DebugLogger.logConnectionEvent(
                                     deviceNumber = device.antDeviceId ?: 0,
                                     event = "DB_MAPPING_UPDATED",
-                                    details = "Updated mapping for ${device.name}: $command ($pressType) changed from $oldMapping to ${karooKey?.action?.let { it::class.simpleName } ?: "UNASSIGNED"}",
+                                    details = "Updated mapping for ${device.name}: $command ($pressType) changed from $oldMapping to ${karooKey?.name ?: "UNASSIGNED"}",
                                     source = "RemoteRepository"
                                 )
                             } else {
@@ -328,7 +328,7 @@ class RemoteRepository(private val context: Context) {
                                 DebugLogger.logConnectionEvent(
                                     deviceNumber = device.antDeviceId ?: 0,
                                     event = "DB_MAPPING_ADDED",
-                                    details = "Added new mapping for ${device.name}: $command ($pressType) -> ${karooKey?.action?.let { it::class.simpleName } ?: "UNASSIGNED"}",
+                                    details = "Added new mapping for ${device.name}: $command ($pressType) -> ${karooKey?.name ?: "UNASSIGNED"}",
                                     source = "RemoteRepository"
                                 )
                             }
@@ -340,7 +340,7 @@ class RemoteRepository(private val context: Context) {
                                 details = "All mappings for ${device.name}: ${
                                     updatedCommands.joinToString(
                                         ", "
-                                    ) { "${it.command.name}(${it.pressType}) -> ${it.karooKey?.action?.let { action -> action::class.simpleName } ?: "UNASSIGNED"}" }
+                                    ) { "${it.command.name}(${it.pressType}) -> ${it.karooKey?.name ?: "UNASSIGNED"}" }
                                 }",
                                 source = "RemoteRepository"
                             )
@@ -350,7 +350,7 @@ class RemoteRepository(private val context: Context) {
                     }
                 )
 
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     updatedConfig
                 )
@@ -364,7 +364,7 @@ class RemoteRepository(private val context: Context) {
             }
         } catch (e: Exception) {
             Timber.e(e, "Error assign KeyCode to command")
-            DebugLogger.logError("DB_MAPPING", "Error assigning mapping: $command ($pressType) -> ${karooKey?.action?.let { it::class.simpleName }}", e, "RemoteRepository")
+            DebugLogger.logError("DB_MAPPING", "Error assigning mapping: $command ($pressType) -> ${karooKey?.name}", e, "RemoteRepository")
             throw e
         }
     }
@@ -402,13 +402,13 @@ class RemoteRepository(private val context: Context) {
                                 }
 
                                 if (existingCommandIndex >= 0) {
-                                    val oldMapping = updatedCommands[existingCommandIndex].karooKey?.action?.let { it::class.simpleName } ?: "UNASSIGNED"
+                                    val oldMapping = updatedCommands[existingCommandIndex].karooKey?.name ?: "UNASSIGNED"
                                     updatedCommands[existingCommandIndex] = updatedCommands[existingCommandIndex].copy(karooKey = karooKey)
 
                                     DebugLogger.logConnectionEvent(
                                         deviceNumber = device.antDeviceId ?: 0,
                                         event = "DB_MAPPING_UPDATED",
-                                        details = "Updated mapping for ${device.name}: $command ($pressType) changed from $oldMapping to ${karooKey?.action?.let { it::class.simpleName } ?: "UNASSIGNED"}",
+                                        details = "Updated mapping for ${device.name}: $command ($pressType) changed from $oldMapping to ${karooKey?.name ?: "UNASSIGNED"}",
                                         source = "RemoteRepository"
                                     )
                                 } else {
@@ -417,7 +417,7 @@ class RemoteRepository(private val context: Context) {
                                     DebugLogger.logConnectionEvent(
                                         deviceNumber = device.antDeviceId ?: 0,
                                         event = "DB_MAPPING_ADDED",
-                                        details = "Added new mapping for ${device.name}: $command ($pressType) -> ${karooKey?.action?.let { it::class.simpleName } ?: "UNASSIGNED"}",
+                                        details = "Added new mapping for ${device.name}: $command ($pressType) -> ${karooKey?.name ?: "UNASSIGNED"}",
                                         source = "RemoteRepository"
                                     )
                                 }
@@ -429,7 +429,7 @@ class RemoteRepository(private val context: Context) {
                                 details = "All mappings for ${device.name}: ${
                                     updatedCommands.joinToString(
                                         ", "
-                                    ) { "${it.command.name}(${it.pressType}) -> ${it.karooKey?.action?.let { action -> action::class.simpleName } ?: "UNASSIGNED"}" }
+                                    ) { "${it.command.name}(${it.pressType}) -> ${it.karooKey?.name ?: "UNASSIGNED"}" }
                                 }",
                                 source = "RemoteRepository"
                             )
@@ -439,7 +439,7 @@ class RemoteRepository(private val context: Context) {
                     }
                 )
 
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     updatedConfig
                 )
@@ -469,7 +469,7 @@ class RemoteRepository(private val context: Context) {
                         device
                     }
                 }
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     current.copy(devices = updatedDevices)
                 )
@@ -486,7 +486,7 @@ class RemoteRepository(private val context: Context) {
             context.dataStore.edit { preferences ->
                 val current = preferences.getCurrentConfig()
                 val updatedSettings = update(current.globalSettings)
-                preferences[settingsKey] = json.encodeToString(
+                preferences[settingsKey] = remoteJson.encodeToString(
                     GlobalConfig.serializer(),
                     current.copy(globalSettings = updatedSettings)
                 )

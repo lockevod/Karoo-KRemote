@@ -62,6 +62,11 @@ If you've Karoo 3 and v > 1.527 you can sideload the app using the following ste
 
 ## New Features & Performance Improvements
 
+### 🎠 KDouble carousel
+- **Change the view with the remote**: map *KDouble: Carousel 1* or *KDouble: Carousel 2* to any button (single or double press) in the Conf screen, and that Carousel field moves to its next view, as if you tapped it.
+- **Needs [KDouble](https://github.com/lockevod/Karoo-KDoubleType) 5.0 or later** with a Carousel field in your ride profile. Without it the view does not change.
+- It only goes forward, and a press less than 1.4 s after the last change is ignored. If the field is on a page you have already opened in the ride, you will see the change when you go back to it.
+
 ### 🔔 Mute-Bypass Bells
 - **Stay audible when muted**: Optional toggle (Conf screen → Global settings → *Bypass mute on bells?*) that routes KRemote's bells through the Karoo's physical buzzer, bypassing the device's audio-alerts mute. Useful so a mapped bell button still warns pedestrians/traffic when you have silenced the Karoo.
 - **Opt-in and safe by default**: OFF unless you enable it, and it only affects bell actions — every other action is unchanged.

@@ -127,6 +127,8 @@
     <string name="karoo_key_zoomout">Zoom Out</string>
     <string name="karoo_key_zoomin_fast">Fast Zoom In (3x)</string>
     <string name="karoo_key_zoomout_fast">Fast Zoom Out (3x)</string>
+    <string name="karoo_key_kdouble_carousel1">KDouble: Carousel 1</string>
+    <string name="karoo_key_kdouble_carousel2">KDouble: Carousel 2</string>
 
     <!-- Learning Strings -->
     <string name="learning_title">Learning keys for: %1$s</string>

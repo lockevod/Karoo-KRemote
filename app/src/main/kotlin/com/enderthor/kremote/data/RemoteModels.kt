@@ -18,6 +18,7 @@ import io.hammerhead.karooext.models.ZoomPage
 
 
 const val EXTENSION_NAME = "kremote"
+const val KDOUBLE_PACKAGE = "com.enderthor.kCustomField"
 const val autoReconnect = true
 const val minReconnectInterval = 2000L
 const val DEFAULT_DOUBLE_TAP_TIMEOUT = 1200L
@@ -59,7 +60,7 @@ enum class BellBeepPattern(val tones: List<PlayBeepPattern.Tone>) {
 
 
 @Serializable
-enum class KarooKey(val action: KarooEffect, val labelResId: Int) {
+enum class KarooKey(val action: KarooEffect?, val labelResId: Int, val kdoubleAction: String? = null) {
     BOTTOMRIGHT(PerformHardwareAction.BottomRightPress, R.string.karoo_key_bottomright),
     BOTTOMLEFT(PerformHardwareAction.BottomLeftPress, R.string.karoo_key_bottomleft),
     CONTROLCENTER(PerformHardwareAction.ControlCenterComboPress, R.string.karoo_key_controlcenter),
@@ -77,7 +78,10 @@ enum class KarooKey(val action: KarooEffect, val labelResId: Int) {
     ZOOM_IN(ZoomPage(true), R.string.karoo_key_zoomin),
     ZOOM_OUT(ZoomPage(false), R.string.karoo_key_zoomout),
     ZOOM_IN_FAST(ZoomPage(true), R.string.karoo_key_zoomin_fast),
-    ZOOM_OUT_FAST(ZoomPage(false), R.string.karoo_key_zoomout_fast);
+    ZOOM_OUT_FAST(ZoomPage(false), R.string.karoo_key_zoomout_fast),
+    // Not Karoo effects: broadcasts to KDouble (5.0 or later). The action names are KDouble's public API.
+    KDOUBLE_CAROUSEL_ONE(null, R.string.karoo_key_kdouble_carousel1, "com.enderthor.kCustomField.CAROUSEL_ONE_NEXT"),
+    KDOUBLE_CAROUSEL_TWO(null, R.string.karoo_key_kdouble_carousel2, "com.enderthor.kCustomField.CAROUSEL_TWO_NEXT");
 
 }
 
