@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import io.hammerhead.karooext.models.RideState
 import timber.log.Timber
 
 class KarooRideReceiver(private val onRideStateChanged: (Boolean) -> Unit) : BroadcastReceiver() {
@@ -32,4 +33,14 @@ class KarooRideReceiver(private val onRideStateChanged: (Boolean) -> Unit) : Bro
             }
         }
     }
+}
+
+/**
+ * Nuevo valor de "en ruta" según el SDK, o null si no debe cambiar. Idle sólo cuenta al
+ * TERMINAR una ruta: antes de grabar también es Idle y ahí manda RIDE_APP_OPENED.
+ */
+internal fun ridingUpdate(state: RideState, wasActive: Boolean): Boolean? = when {
+    state !is RideState.Idle -> true
+    wasActive -> false
+    else -> null
 }
