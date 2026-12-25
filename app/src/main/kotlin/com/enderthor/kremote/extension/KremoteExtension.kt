@@ -87,7 +87,7 @@ class KremoteExtension : KarooExtension(EXTENSION_NAME, BuildConfig.VERSION_NAME
     private var learningPrefs: android.content.SharedPreferences? = null
     private var learningPrefsListener: android.content.SharedPreferences.OnSharedPreferenceChangeListener? = null
     private var learningResetJob: kotlinx.coroutines.Job? = null
-    private var isRiding = false
+    @Volatile private var isRiding = false
     private var isServiceConnected = false
     private val extensionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     @Volatile private var activeDevice: RemoteDevice? = null
@@ -187,6 +187,7 @@ class KremoteExtension : KarooExtension(EXTENSION_NAME, BuildConfig.VERSION_NAME
         monitorActiveDeviceChanges()
         startConnectionService()
         initializeRideReceiver()
+        observeRideState()
         initializeEvents()
     }
 
@@ -254,9 +255,6 @@ class KremoteExtension : KarooExtension(EXTENSION_NAME, BuildConfig.VERSION_NAME
         if (!BuildConfig.DEBUG) return
 
         extensionScope.launch {
-            karooSystem.addConsumer { rideState: RideState ->
-                Timber.d("Ride state changed: $rideState")
-            }
             karooSystem.addConsumer { navigationState: OnNavigationState ->
                 Timber.d("Navigation state changed: ${navigationState.state}")
             }
@@ -362,11 +360,29 @@ class KremoteExtension : KarooExtension(EXTENSION_NAME, BuildConfig.VERSION_NAME
         }
     }
 
+    private fun setRiding(active: Boolean) {
+        isRiding = active
+        PerformanceOptimizer.setRidingState(active)
+    }
+
+    /**
+     * Complementa a KarooRideReceiver: si el proceso se reinicia a mitad de ruta se pierde el
+     * RIDE_APP_OPENED ya emitido y `onlyWhileRiding` bloqueaba el mando. El SDK sí entrega el
+     * estado actual al registrarse.
+     */
+    private fun observeRideState() {
+        var wasActive = false
+        karooSystem.addConsumer { state: RideState ->
+            Timber.d("Ride state changed: $state")
+            ridingUpdate(state, wasActive)?.let(::setRiding)
+            wasActive = state !is RideState.Idle
+        }
+    }
+
     @SuppressLint("UnspecifiedRegisterReceiverFlag")
     private fun initializeRideReceiver() {
         rideReceiver = KarooRideReceiver { isRideActive ->
-            isRiding = isRideActive
-            PerformanceOptimizer.setRidingState(isRideActive)
+            setRiding(isRideActive)
 
             // Debug-only: log de estado de configuración (evita DataStore I/O en release)
             if (DebugLogger.isEnabled()) {

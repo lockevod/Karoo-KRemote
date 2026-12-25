@@ -74,7 +74,7 @@ If you've Karoo 3 and v > 1.527 you can sideload the app using the following ste
 - **Test buzzer button**: Next to the toggle. Plays a short test tone and shows the result (`SUCCESS`, or a diagnostic such as `GATED_BY_SECURITY` / `BIND_FAILED…`) so you can verify the feature on your firmware without needing logs.
 
 ### 🚀 Intelligent Heartbeat System
-- **Automatic Riding Detection**: KRemote automatically detects when you start/stop a ride on your Karoo
+- **Automatic Riding Detection**: KRemote automatically detects when you start/stop a ride on your Karoo, even if KRemote restarts in the middle of a ride
 - **Adaptive Connection Monitoring**:
   - During riding: More frequent connection checks (every 5 minutes) for critical reliability
   - Normal use: Relaxed monitoring (every 10-15 minutes) to preserve battery
