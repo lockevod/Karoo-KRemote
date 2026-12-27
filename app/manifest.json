@@ -7,5 +7,5 @@
   "latestVersionCode": 202612121,
   "developer": "Enderthor",
   "description": "This extension for Karoo allows to use a remote to change screens remotely.",
-  "releaseNotes": "A remote button can now change the view of the KDouble Carousel fields (needs KDouble 5.0 or later). Bells can now bypass the Karoo mute, so you hear them even with alerts silenced - turn it on in settings. Fixes auto-reconnect not arming after a restart, actions firing while you teach a button, and a held button chaining its double-tap action. Scanning for a remote no longer leaves the ANT radio searching, which saves battery. Minor fix."
+  "releaseNotes": "A remote button can now change the view of the KDouble Carousel fields (needs KDouble 5.0 or later). The remote keeps working if KRemote restarts in the middle of a ride. Bells can now bypass the Karoo mute, so you hear them even with alerts silenced - turn it on in settings. Fixes auto-reconnect not arming after a restart, actions firing while you teach a button, and a held button chaining its double-tap action. Scanning for a remote no longer leaves the ANT radio searching, which saves battery. Minor fix."
 }
